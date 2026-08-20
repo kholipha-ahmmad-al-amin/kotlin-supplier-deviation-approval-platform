@@ -1,0 +1,2 @@
+CREATE TABLE supplier_deviations (deviation_id VARCHAR(100) PRIMARY KEY, supplier_id VARCHAR(100) NOT NULL, severity VARCHAR(16) NOT NULL, state VARCHAR(32) NOT NULL, description TEXT NOT NULL);
+CREATE TABLE supplier_deviation_audits (id UUID PRIMARY KEY, deviation_id VARCHAR(100) NOT NULL REFERENCES supplier_deviations(deviation_id), action VARCHAR(80) NOT NULL, actor_role VARCHAR(80) NOT NULL, occurred_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);

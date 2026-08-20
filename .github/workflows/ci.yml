@@ -1,0 +1,13 @@
+name: verification
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: 'temurin', java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: gradle --no-daemon clean classes testClasses workflowTest
+      - run: test "$(grep -c '^```mermaid$' README.md)" = 5
+      - run: "! grep -RInP '[\\x{2013}\\x{2014}]' --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build ."
