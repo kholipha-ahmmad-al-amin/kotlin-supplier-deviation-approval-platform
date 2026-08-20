@@ -6,7 +6,7 @@ Supplier material and process deviations may be necessary, but an unassessed dev
 
 ## The Solution
 
-This Kotlin platform governs supplier deviations through submission, risk assessment, and director approval. Quality engineers submit structured deviations, risk analysts document mitigation, and quality directors approve only assessed records. The state machine and audit history prevent skipped approval steps.
+This Kotlin platform governs supplier deviations through accountable submission, risk assessment, approval or rejection, withdrawal, and expiry. Quality engineers submit structured deviations with an expiry date, risk analysts document mitigation and residual risk, and quality directors decide only assessed records. Immutable audit events identify the actor, role, timestamp, and transition details.
 
 ## Live Demo & Tech Stack
 
@@ -15,9 +15,10 @@ The deviation service binds to `0.0.0.0:16500`. The stack uses Kotlin/JVM, Gradl
 | Concern | Implementation |
 | --- | --- |
 | Deviation intake | Quality engineer validates supplier, description, and severity |
-| Risk control | Risk analyst must document mitigation before approval |
-| Approval integrity | Quality director can approve only assessed deviations |
-| Evidence | Submission, assessment, and approval transitions are audited |
+| Risk control | Risk analyst must document mitigation and residual risk before a decision |
+| Approval integrity | Quality director can approve or reject only assessed, unexpired deviations |
+| Lifecycle control | Requestor can withdraw open requests and approved deviations expire automatically |
+| Evidence | Submission, assessment, decision, withdrawal, and expiry transitions are audited |
 
 ## Local Setup & Run Instructions
 
@@ -28,7 +29,7 @@ gradle --no-daemon clean classes testClasses workflowTest
 gradle --no-daemon run
 ```
 
-Submit a deviation through `POST /deviations?id=DEV-272&supplierId=SUP-272&description=Temporary%20material%20variance&severity=major`, then use `action=assess` and `action=approve` with the respective role headers.
+Submit a deviation through `POST /deviations?id=DEV-272&supplierId=SUP-272&description=Temporary%20material%20specification%20variance&severity=major&expiresOn=2026-09-01` with `X-Role: quality-engineer` and `X-Actor: eng-1`. Assess it with `action=assess`, `mitigation`, and `residualRisk`; then use `action=approve`, `action=reject`, or `action=withdraw` with a decision reason and the appropriate actor role.
 
 ## System Documentation (Mermaid.js)
 ### Architecture
@@ -50,15 +51,17 @@ erDiagram
 ```mermaid
 flowchart TD
   Submit[Submit deviation] --> Assess[Assess risk mitigation]
-  Assess --> Approve[Approve deviation]
-  Approve --> Audit[Record governance evidence]
+  Assess --> Decide[Approve or reject deviation]
+  Decide --> Expire[Expire or withdraw if required]
+  Expire --> Audit[Record governance evidence]
 ```
 ### Use Case
 ```mermaid
 flowchart LR
   Engineer[Quality engineer] --> Submit[Submit deviation]
   Analyst[Risk analyst] --> Assess[Assess deviation]
-  Director[Quality director] --> Approve[Approve deviation]
+  Director[Quality director] --> Decide[Approve or reject deviation]
+  Engineer --> Withdraw[Withdraw open deviation]
   Auditor[Auditor] --> Evidence[Review deviation audit]
 ```
 ### Sequence
@@ -70,8 +73,8 @@ sequenceDiagram
   participant D as Quality director
   E->>W: Submit supplier deviation
   R->>W: Record risk mitigation
-  D->>W: Approve assessed deviation
-  W-->>D: Return approved deviation
+  D->>W: Approve or reject assessed deviation
+  W-->>D: Return decision and audit evidence
 ```
 
 ## Owner
@@ -89,4 +92,3 @@ Facebook: https://www.facebook.com/kholipha.ahmmad.al.amin
 Instagram: https://www.instagram.com/kholipha.ahmmad.al.amin
 ## Ownership
 This project was created and is maintained by Kholipha Ahmmad Al-Amin.
-

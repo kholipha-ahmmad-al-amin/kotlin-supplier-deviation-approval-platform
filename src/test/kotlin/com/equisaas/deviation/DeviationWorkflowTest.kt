@@ -1,10 +1,9 @@
 package com.equisaas.deviation
-
-fun main() {
-    fun checkRule(value: Boolean, message: String) { if (!value) error(message) }
-    fun fails(action: () -> Unit) { try { action(); error("expected failure") } catch (_: DeviationException) { } }
-    val workflow = DeviationWorkflow(); workflow.submit("quality-engineer", "DEV-272", "SUP-272", "Temporary material specification variance", "major"); workflow.assess("risk-analyst", "DEV-272", "Segregate inventory and complete reinspection"); checkRule(workflow.approve("quality-director", "DEV-272").state == "approved", "approval failed")
-    val controls = DeviationWorkflow(); fails { controls.submit("supplier-owner", "DEV-272", "SUP-272", "Temporary material specification variance", "major") }; fails { controls.submit("quality-engineer", "bad", "bad", "short", "low") }; controls.submit("quality-engineer", "DEV-273", "SUP-272", "Temporary material specification variance", "critical"); fails { controls.submit("quality-engineer", "DEV-273", "SUP-272", "Temporary material specification variance", "critical") }; fails { controls.approve("quality-director", "DEV-273") }; fails { controls.assess("risk-analyst", "DEV-none", "Segregate inventory and complete reinspection") }
-    println("DeviationWorkflowTest passed")
-}
-
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+fun main() { fun checkRule(value: Boolean, message: String) { if (!value) error(message) }; fun fails(code: String, action: () -> Unit) { try { action(); error("expected $code") } catch (error: DeviationException) { checkRule(error.code == code, "expected $code got ${error.code}") } }
+ val clock = Clock.fixed(Instant.parse("2026-08-20T00:00:00Z"), ZoneOffset.UTC); val engineer = Actor("eng-1","quality-engineer"); val analyst = Actor("risk-1","risk-analyst"); val director = Actor("dir-1","quality-director"); val workflow = DeviationWorkflow(clock)
+ workflow.submit(engineer,"DEV-272","SUP-272","Temporary material specification variance requires controlled review","major","2026-09-01"); workflow.assess(analyst,"DEV-272","Segregate inventory and complete documented reinspection before release","low"); val approved = workflow.decide(director,"DEV-272",true,"Risk mitigation evidence is sufficient"); checkRule(approved.state == DeviationState.APPROVED && approved.audits.size == 3,"approval and audit failed")
+ fails("FORBIDDEN") { workflow.submit(analyst,"DEV-X","SUP-272","Temporary material specification variance requires controlled review","major","2026-09-01") }; fails("VALIDATION") { workflow.submit(engineer,"bad","bad","short","low","invalid") }; fails("CONFLICT") { workflow.submit(engineer,"DEV-272","SUP-272","Temporary material specification variance requires controlled review","major","2026-09-01") }; fails("CONFLICT") { workflow.decide(director,"DEV-272",true,"Decision cannot happen twice") }; fails("NOT_FOUND") { workflow.assess(analyst,"DEV-none","Segregate inventory and complete documented reinspection","low") }
+ val open = workflow.submit(engineer,"DEV-273","SUP-272","Temporary process exception requires a documented withdrawal path","critical","2026-09-01"); workflow.withdraw(engineer,"DEV-273","Supplier corrected the process before approval"); checkRule(open.state == DeviationState.WITHDRAWN,"withdraw failed"); println("DeviationWorkflowTest passed") }
